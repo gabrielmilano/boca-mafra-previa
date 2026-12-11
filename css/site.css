@@ -261,11 +261,22 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .financiar { background: var(--nevoa); }
 
 /* ---------- Rodapé ---------- */
-.rodape { background: var(--preto); color: #cfcfcf; padding: 56px var(--g); font-size: 15px; }
-.rodape-in { display: grid; grid-template-columns: auto 1.3fr 1fr 1fr; gap: 28px; max-width: var(--max); margin: 0 auto; align-items: start; }
-.rodape-nome { margin: 0 0 6px; font: 400 18px var(--larga); color: #f6c27a; }
-.rodape p { margin: 0 0 10px; }
-.rodape b { color: var(--branco); }
+.rodape { background: var(--preto); color: #c9c9c9; padding: 64px var(--g) 28px; font-size: 15px; }
+.rodape-in { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 32px 48px; max-width: var(--max); margin: 0 auto; align-items: start; }
+.rodape-marca img { display: block; width: 168px; height: auto; margin-bottom: 18px; }
+.rodape-marca p { max-width: 34ch; }
+.rodape h2 { margin: 6px 0 12px; font: 400 14px var(--larga); letter-spacing: .08em; color: #f6c27a; }
+.rodape p { margin: 0 0 10px; line-height: 1.6; }
+.rodape a { color: var(--branco); text-decoration: none; }
+.rodape-loja a { border-bottom: 1px solid #555; }
+.rodape-loja a:hover { border-color: #f6c27a; }
+.rodape-redes { display: flex; flex-wrap: wrap; gap: 12px; max-width: var(--max); margin: 40px auto 0; padding-top: 28px; border-top: 1px solid #2a2a2a; }
+.rede { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; background: #1d1d1d; color: var(--branco); font-weight: 700;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: background .2s, color .2s; }
+.rede svg { width: 20px; height: 20px; fill: #f6c27a; transition: fill .2s; }
+.rede:hover, .rede:focus-visible { background: var(--ouro); color: var(--preto); outline: none; }
+.rede:hover svg, .rede:focus-visible svg { fill: var(--preto); }
+.rodape-fim { max-width: var(--max); margin: 24px auto 0 !important; font-size: 13px; color: #7d7d7d; }
 
 /* ---------- Celular ---------- */
 @media (max-width: 1100px) { .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -296,6 +307,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   .ficha-carro { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .resumo { position: static; padding-top: 8px; }
   .rodape-in { grid-template-columns: 1fr; }
+  .rede { flex: 1 1 100%; justify-content: center; }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }

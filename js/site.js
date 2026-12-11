@@ -113,7 +113,7 @@
   if (gal) {
     const minis = [...document.querySelectorAll(".g-mini")], n = minis.length, fila = document.querySelector(".g-fila");
     const urls = minis.map((m) => m.dataset.g), thumbs = minis.map((m) => m.querySelector("img").src);
-    const foto = gal.querySelector(".g-foto"), fundo = gal.querySelector(".g-fundo"), num = gal.querySelector(".g-n b");
+    const foto = gal.querySelector(".g-foto"), fundo = gal.querySelector(".g-fundo"), num = document.querySelector(".g-n b");
     const nome = foto.alt.replace(/, foto \d+ de \d+$/, "");
     const luz = document.getElementById("luzbox"), lp = luz.querySelector(".luz-palco"), lf = luz.querySelector(".luz-foto"),
       lfundo = luz.querySelector(".luz-fundo"), ln = luz.querySelector(".luz-n"), bz = luz.querySelector(".luz-zoom");
@@ -154,7 +154,7 @@
 
     gal.querySelector(".g-ant").addEventListener("click", (e) => { e.stopPropagation(); passa(-1); });
     gal.querySelector(".g-prox").addEventListener("click", (e) => { e.stopPropagation(); passa(1); });
-    gal.querySelector(".g-ampliar").addEventListener("click", (e) => { e.stopPropagation(); abre(); });
+    document.querySelector(".g-ampliar").addEventListener("click", () => abre());
     minis.forEach((m, k) => m.addEventListener("click", () => mostra(k, k > atual ? 1 : -1)));
     let x0 = null, dx = 0;
     gal.addEventListener("pointerdown", (e) => { x0 = e.clientX; dx = 0; });

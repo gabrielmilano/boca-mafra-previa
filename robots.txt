@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gabrielmilano.github.io/boca-mafra-previa/sitemap.xml

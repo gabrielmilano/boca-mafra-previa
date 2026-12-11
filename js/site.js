@@ -106,43 +106,168 @@
     if (escolhido && fM.value) escolhido.parentElement.scrollLeft = escolhido.offsetLeft - 40;
   }
 
-  /* ---------- Galeria do carro: setas, teclado, arrastar; grade de fotos e tela cheia ---------- */
-  const vit = document.getElementById("vitrine");
-  if (vit) {
-    const fotos = [...vit.querySelectorAll("img")], n = fotos.length, num = document.getElementById("g-n");
-    const luz = document.getElementById("luzbox"), luzImg = luz.querySelector("img"), luzN = luz.querySelector(".luz-n");
-    let atual = 0, x0 = null, dx = 0;
-    const mostra = (i) => {
+  /* ---------- Galeria do carro ----------
+     A foto grande vem do servidor da Altimus (~250 KB). Para a troca ser fluida: a próxima e a anterior já ficam baixadas e
+     decodificadas, a troca só acontece com a foto pronta e, se demorar, a miniatura local aparece desfocada no lugar. */
+  const gal = document.getElementById("vitrine");
+  if (gal) {
+    const minis = [...document.querySelectorAll(".g-mini")], n = minis.length, fila = document.querySelector(".g-fila");
+    const urls = minis.map((m) => m.dataset.g), thumbs = minis.map((m) => m.querySelector("img").src);
+    const foto = gal.querySelector(".g-foto"), fundo = gal.querySelector(".g-fundo"), num = gal.querySelector(".g-n b");
+    const nome = foto.alt.replace(/, foto \d+ de \d+$/, "");
+    const luz = document.getElementById("luzbox"), lp = luz.querySelector(".luz-palco"), lf = luz.querySelector(".luz-foto"),
+      lfundo = luz.querySelector(".luz-fundo"), ln = luz.querySelector(".luz-n"), bz = luz.querySelector(".luz-zoom");
+    const cache = new Map();
+    const carrega = (i) => {
       i = (i + n) % n;
-      fotos[atual].hidden = true; fotos[atual].classList.remove("on");
-      fotos[i].hidden = false; fotos[i].loading = "eager"; fotos[i].classList.add("on");
-      fotos[(i + 1) % n].loading = "eager";
-      minis[atual].removeAttribute("aria-current"); minis[i].setAttribute("aria-current", "true");
-      barra = minis[i].querySelector("b");
-      atual = i;
-      // traz a miniatura da vez para dentro da fila (no celular a fila rola de lado); não mexe na rolagem da página
-      const m = minis[i].parentElement, alvo = m.offsetLeft - (trilho.clientWidth - m.offsetWidth) / 2;
-      if (trilho.scrollWidth > trilho.clientWidth) trilho.scrollTo({ left: alvo, behavior: reduz ? "auto" : "smooth" });
-      if (!luz.hidden) { luzImg.src = fotos[i].src; luzImg.alt = fotos[i].alt; luzN.textContent = `${i + 1} de ${n}`; }
+      if (!cache.has(i)) { const im = new Image(); im.decoding = "async"; im.src = urls[i]; cache.set(i, im.decode().catch(() => {})); }
+      return cache.get(i);
     };
-    const abre = (i) => { mostra(i); luz.hidden = false; luzImg.src = fotos[atual].src; luzImg.alt = fotos[atual].alt; luzN.textContent = `${atual + 1} de ${n}`; luz.querySelector(".luz-fechar").focus(); document.body.style.overflow = "hidden"; };
-    const fecha = () => { luz.hidden = true; document.body.style.overflow = ""; };
-    document.getElementById("g-ant").addEventListener("click", () => mostra(atual - 1));
-    document.getElementById("g-prox").addEventListener("click", () => mostra(atual + 1));
-    document.getElementById("g-tela").addEventListener("click", () => abre(atual));
-    vit.addEventListener("click", () => { if (Math.abs(dx) < 8) abre(atual); });
-    vit.addEventListener("pointerdown", (e) => { x0 = e.clientX; dx = 0; });
-    vit.addEventListener("pointermove", (e) => { if (x0 !== null) dx = e.clientX - x0; });
-    vit.addEventListener("pointerup", () => { if (x0 !== null && Math.abs(dx) > 50) mostra(atual + (dx < 0 ? 1 : -1)); x0 = null; });
-    document.querySelectorAll(".grade-fotos button").forEach((b) => b.addEventListener("click", () => abre(+b.dataset.i)));
+    const centraliza = (caixa, el) => {
+      if (caixa.scrollWidth <= caixa.clientWidth) return;
+      caixa.scrollTo({ left: el.offsetLeft - (caixa.clientWidth - el.offsetWidth) / 2, behavior: reduz ? "auto" : "smooth" });
+    };
+    let atual = 0, pedido = 0;
+    const mostra = (i, lado = 1) => {
+      i = (i + n) % n; if (i === atual) return;
+      const meu = ++pedido;
+      minis[atual].removeAttribute("aria-current"); minis[i].setAttribute("aria-current", "true");
+      atual = i; num.textContent = i + 1;
+      centraliza(fila, minis[i].parentElement);
+      if (!luz.hidden) luzMostra();
+      let pronto = false;
+      const espera = setTimeout(() => { if (!pronto && meu === pedido) { fundo.src = thumbs[i]; gal.classList.add("carregando"); } }, 120);
+      carrega(i).then(() => {
+        pronto = true; clearTimeout(espera);
+        if (meu !== pedido) return;
+        foto.style.setProperty("--lado", reduz ? 0 : lado);
+        foto.classList.add("entra");
+        foto.src = urls[i]; foto.alt = `${nome}, foto ${i + 1} de ${n}`;
+        gal.classList.remove("carregando");
+        requestAnimationFrame(() => requestAnimationFrame(() => foto.classList.remove("entra")));
+        carrega(i + 1); carrega(i - 1);
+      });
+    };
+    const passa = (d) => mostra(atual + d, d);
+    cache.set(0, foto.decode().catch(() => {}));
+    addEventListener("load", () => { carrega(1); carrega(n - 1); });
+
+    gal.querySelector(".g-ant").addEventListener("click", (e) => { e.stopPropagation(); passa(-1); });
+    gal.querySelector(".g-prox").addEventListener("click", (e) => { e.stopPropagation(); passa(1); });
+    gal.querySelector(".g-ampliar").addEventListener("click", (e) => { e.stopPropagation(); abre(); });
+    minis.forEach((m, k) => m.addEventListener("click", () => mostra(k, k > atual ? 1 : -1)));
+    let x0 = null, dx = 0;
+    gal.addEventListener("pointerdown", (e) => { x0 = e.clientX; dx = 0; });
+    gal.addEventListener("pointermove", (e) => { if (x0 !== null) dx = e.clientX - x0; });
+    gal.addEventListener("pointerup", (e) => { if (x0 !== null && e.pointerType !== "mouse" && Math.abs(dx) > 50) passa(dx < 0 ? 1 : -1); x0 = null; });
+    gal.addEventListener("pointercancel", () => { x0 = null; });
+    gal.addEventListener("click", (e) => { if (Math.abs(dx) < 8 && !e.target.closest("button")) abre(); });
+    gal.addEventListener("keydown", (e) => {
+      if (e.target !== gal) return;
+      if (e.key === "ArrowRight") passa(1);
+      if (e.key === "ArrowLeft") passa(-1);
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abre(); }
+    });
+
+    /* Tela cheia com zoom. Escala s e deslocamento (tx, ty) aplicados na foto; o limite usa o retângulo real da foto
+       (object-fit: contain), para não arrastar para o vazio. */
+    let s = 1, tx = 0, ty = 0, voltaPara = null;
+    const caixa = () => {
+      const W = lp.clientWidth, H = lp.clientHeight, nw = lf.naturalWidth || 4, nh = lf.naturalHeight || 3, r = Math.min(W / nw, H / nh);
+      return { W, H, dw: nw * r, dh: nh * r, ox: (W - nw * r) / 2, oy: (H - nh * r) / 2 };
+    };
+    const limita = () => {
+      const { W, H, dw, dh, ox, oy } = caixa();
+      tx = dw * s <= W ? (W - dw * s) / 2 - ox * s : Math.min(-ox * s, Math.max(W - (ox + dw) * s, tx));
+      ty = dh * s <= H ? (H - dh * s) / 2 - oy * s : Math.min(-oy * s, Math.max(H - (oy + dh) * s, ty));
+    };
+    const aplica = (anima) => {
+      lf.classList.toggle("anima", !!anima && !reduz);
+      lf.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+      luz.classList.toggle("perto", s > 1.01);
+      bz.setAttribute("aria-pressed", s > 1.01); bz.setAttribute("aria-label", s > 1.01 ? "Afastar" : "Aproximar");
+    };
+    // o limite do zoom depende do tamanho real da foto: algumas fotos da loja têm só 400 px e ficariam pixeladas
+    const teto = () => { const { dw } = caixa(); return Math.min(4, Math.max(1.5, (lf.naturalWidth / dw) * 2.2)); };
+    const zoom = (s2, px, py, anima) => {
+      s2 = Math.min(teto(), Math.max(1, s2));
+      tx = px - (px - tx) * (s2 / s); ty = py - (py - ty) * (s2 / s); s = s2;
+      limita(); aplica(anima);
+    };
+    const alterna = (px, py) => (s > 1.01 ? zoom(1, px, py, true) : zoom(Math.min(2.5, teto()), px, py, true));
+    const ponto = (e) => { const r = lp.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const luzMostra = () => {
+      s = 1; tx = 0; ty = 0; aplica(false);
+      const i = atual;
+      luz.classList.add("carregando"); lfundo.src = thumbs[i];
+      lf.src = urls[i]; lf.alt = `${nome}, foto ${i + 1} de ${n}`;
+      ln.textContent = `${i + 1} / ${n}`;
+      carrega(i).then(() => { if (i === atual) luz.classList.remove("carregando"); carrega(i + 1); carrega(i - 1); });
+    };
+    const abre = () => {
+      voltaPara = document.activeElement;
+      luz.hidden = false; document.body.style.overflow = "hidden";
+      luzMostra(); luz.querySelector(".luz-fechar").focus();
+    };
+    const fecha = () => { luz.hidden = true; document.body.style.overflow = ""; (voltaPara || gal).focus(); };
     luz.querySelector(".luz-fechar").addEventListener("click", fecha);
-    luz.querySelector(".luz-ant").addEventListener("click", () => mostra(atual - 1));
-    luz.querySelector(".luz-prox").addEventListener("click", () => mostra(atual + 1));
-    luz.addEventListener("click", (e) => { if (e.target === luz) fecha(); });
+    luz.querySelector(".luz-ant").addEventListener("click", () => passa(-1));
+    luz.querySelector(".luz-prox").addEventListener("click", () => passa(1));
+    bz.addEventListener("click", () => { const { W, H } = caixa(); alterna(W / 2, H / 2); });
+    lp.addEventListener("wheel", (e) => { e.preventDefault(); const [x, y] = ponto(e); zoom(s * Math.exp(-e.deltaY * 0.0025), x, y, false); }, { passive: false });
+    lf.addEventListener("load", () => { limita(); aplica(false); });
+    addEventListener("resize", () => { if (!luz.hidden) { s = 1; limita(); aplica(false); } });
+
+    // ponteiros: 1 dedo/mouse arrasta (com zoom) ou passa a foto (sem zoom); 2 dedos fazem a pinça
+    const toques = new Map();
+    let ini = null, pinca = null, ultimoToque = 0;
+    lp.addEventListener("pointerdown", (e) => {
+      lp.setPointerCapture(e.pointerId); toques.set(e.pointerId, ponto(e));
+      if (toques.size === 1) { ini = { p: ponto(e), tx, ty, mexeu: false }; luz.classList.add("arrastando"); }
+      if (toques.size === 2) {
+        const [a, b] = [...toques.values()];
+        pinca = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s }; ini = null;
+      }
+    });
+    lp.addEventListener("pointermove", (e) => {
+      if (!toques.has(e.pointerId)) return;
+      toques.set(e.pointerId, ponto(e));
+      if (pinca && toques.size === 2) {
+        const [a, b] = [...toques.values()];
+        zoom(pinca.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinca.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, false);
+      } else if (ini) {
+        const [x, y] = ponto(e), ddx = x - ini.p[0], ddy = y - ini.p[1];
+        if (Math.abs(ddx) + Math.abs(ddy) > 6) ini.mexeu = true;
+        if (s > 1.01) { tx = ini.tx + ddx; ty = ini.ty + ddy; limita(); aplica(false); }
+      }
+    });
+    const solta = (e) => {
+      if (!toques.has(e.pointerId)) return;
+      toques.delete(e.pointerId); luz.classList.remove("arrastando");
+      if (toques.size < 2) pinca = null;
+      if (!ini || e.type === "pointercancel") { ini = null; return; }
+      const [x, y] = ponto(e), ddx = x - ini.p[0];
+      if (!ini.mexeu) {
+        if (e.pointerType === "mouse") alterna(x, y);
+        else { const agora = performance.now(); if (agora - ultimoToque < 320) { alterna(x, y); ultimoToque = 0; } else ultimoToque = agora; }
+      } else if (s <= 1.01 && Math.abs(ddx) > 60) passa(ddx < 0 ? 1 : -1);
+      ini = null;
+    };
+    lp.addEventListener("pointerup", solta);
+    lp.addEventListener("pointercancel", solta);
+
     document.addEventListener("keydown", (e) => {
-      if (!luz.hidden && e.key === "Escape") fecha();
-      if (e.key === "ArrowRight" && (!luz.hidden || document.activeElement.closest(".galeria"))) mostra(atual + 1);
-      if (e.key === "ArrowLeft" && (!luz.hidden || document.activeElement.closest(".galeria"))) mostra(atual - 1);
+      if (luz.hidden) return;
+      if (e.key === "Escape") fecha();
+      if (e.key === "ArrowRight" && s <= 1.01) passa(1);
+      if (e.key === "ArrowLeft" && s <= 1.01) passa(-1);
+      if (e.key === "+" || e.key === "=") { const { W, H } = caixa(); zoom(s * 1.5, W / 2, H / 2, true); }
+      if (e.key === "-") { const { W, H } = caixa(); zoom(s / 1.5, W / 2, H / 2, true); }
+      if (e.key === "Tab") { // mantém o foco dentro da tela cheia
+        const bts = [...luz.querySelectorAll("button")].filter((b) => getComputedStyle(b).pointerEvents !== "none");
+        const i = bts.indexOf(document.activeElement);
+        e.preventDefault(); bts[(i + (e.shiftKey ? -1 : 1) + bts.length) % bts.length].focus();
+      }
     });
   }
 
